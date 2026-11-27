@@ -2,6 +2,7 @@ package com.ketick.karen
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
@@ -13,9 +14,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -39,6 +43,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -72,7 +77,7 @@ fun DrawerScreen(apps: List<AppEntry>, onClose: () -> Unit) {
     Column(
         Modifier
             .fillMaxSize()
-            .background(K.Black)
+            .background(overlayBg())
             .blockTouches()
             .systemBarsPadding()
             .imePadding()
@@ -117,32 +122,66 @@ fun DrawerScreen(apps: List<AppEntry>, onClose: () -> Unit) {
         Spacer(Modifier.height(8.dp))
         Box(Modifier.fillMaxWidth().height(1.dp).background(K.Red.copy(alpha = 0.6f)))
         Text(
-            "${results.size} DIJUMPAI // TEKAN LAMA = MENU",
+            "${results.size} DIJUMPAI // ${Store.drawerLayout.label} // TEKAN LAMA = MENU",
             style = hud(10.sp, K.Blue),
             modifier = Modifier.padding(vertical = 8.dp),
         )
-        LazyColumn(Modifier.weight(1f)) {
-            items(results, key = { it.key }) { app -> DrawerRow(app, open) }
+
+        when {
+            Store.drawerLayout == DrawerLayout.GRID -> {
+                LazyVerticalGrid(GridCells.Fixed(4), Modifier.weight(1f)) {
+                    items(results.size, key = { results[it].key }) { i -> GridCell(results[i], open) }
+                }
+            }
+
+            Store.drawerLayout == DrawerLayout.ALPHA && q.isBlank() -> {
+                val groups = remember(results) { results.groupBy { letterOf(it.label) } }
+                LazyColumn(Modifier.weight(1f)) {
+                    groups.forEach { (letter, list) ->
+                        item(key = "h_$letter") { LetterHeader(letter) }
+                        items(list, key = { it.key }) { app -> ListRow(app, open) }
+                    }
+                }
+            }
+
+            else -> {
+                LazyColumn(Modifier.weight(1f)) {
+                    items(results, key = { it.key }) { app -> ListRow(app, open) }
+                }
+            }
         }
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
+private fun letterOf(label: String): String {
+    val c = label.firstOrNull()?.uppercaseChar() ?: '#'
+    return if (c.isLetter()) c.toString() else "#"
+}
+
 @Composable
-private fun DrawerRow(app: AppEntry, onOpen: (AppEntry) -> Unit) {
-    val ctx = LocalContext.current
-    var menu by remember { mutableStateOf(false) }
+private fun LetterHeader(letter: String) {
+    Row(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(letter, style = hud(14.sp, K.Red))
+        Spacer(Modifier.width(10.dp))
+        Box(Modifier.weight(1f).height(1.dp).background(K.Red.copy(alpha = 0.3f)))
+    }
+}
+
+@Composable
+private fun ListRow(app: AppEntry, onOpen: (AppEntry) -> Unit) {
     val pinned = app.key in Store.pinned
     val corner = Store.corners.entries.firstOrNull { it.value == app.key }?.key
-
-    Box {
+    AppTile(app, onOpen, Modifier.fillMaxWidth()) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .combinedClickable(onClick = { onOpen(app) }, onLongClick = { menu = true })
-                .padding(vertical = 11.dp),
+                .padding(vertical = if (Store.showIcons) 7.dp else 11.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            if (Store.showIcons) {
+                AppIcon(app, 34.dp)
+                Spacer(Modifier.width(14.dp))
+            }
             Text(
                 app.label.uppercase(),
                 style = hud(16.sp),
@@ -153,6 +192,53 @@ private fun DrawerRow(app: AppEntry, onOpen: (AppEntry) -> Unit) {
             if (pinned) Text(" PIN", style = hud(10.sp, K.Red))
             if (corner != null) Text(" ${corner.glyph}", style = hud(12.sp, K.Blue))
         }
+    }
+}
+
+@Composable
+private fun GridCell(app: AppEntry, onOpen: (AppEntry) -> Unit) {
+    AppTile(app, onOpen, Modifier.padding(4.dp)) {
+        Column(
+            Modifier.fillMaxWidth().padding(vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            if (Store.showIcons) {
+                AppIcon(app, 48.dp)
+            } else {
+                Box(
+                    Modifier.size(48.dp).border(1.dp, K.Blue.copy(alpha = 0.6f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(app.label.take(2).uppercase(), style = hud(14.sp, K.Blue))
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                app.label.uppercase(),
+                style = hud(10.sp).copy(letterSpacing = 0.5.sp),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+            )
+        }
+    }
+}
+
+/** Bekas app: tekan = buka, tekan lama = menu. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun AppTile(
+    app: AppEntry,
+    onOpen: (AppEntry) -> Unit,
+    modifier: Modifier,
+    content: @Composable () -> Unit,
+) {
+    val ctx = LocalContext.current
+    var menu by remember { mutableStateOf(false) }
+    val pinned = app.key in Store.pinned
+
+    Box(modifier.combinedClickable(onClick = { onOpen(app) }, onLongClick = { menu = true })) {
+        content()
         DropdownMenu(
             expanded = menu,
             onDismissRequest = { menu = false },

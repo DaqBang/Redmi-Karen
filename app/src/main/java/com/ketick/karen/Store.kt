@@ -16,6 +16,11 @@ enum class Corner(val label: String, val glyph: String) {
     BR("BAWAH KANAN", "◢"),
 }
 
+enum class NavMode(val label: String) { GESTURE("GESTUR"), BUTTON("BUTANG") }
+enum class WallMode(val label: String) { BLACK("HITAM OLED"), SYSTEM("WALLPAPER SISTEM"), CUSTOM("GAMBAR SENDIRI") }
+enum class DrawerLayout(val label: String) { LIST("SENARAI"), GRID("GRID"), ALPHA("ABJAD") }
+enum class DrawerAnim(val label: String) { VERTICAL("MENEGAK"), HORIZONTAL("MENDATAR"), FADE("PUDAR"), ZOOM("ZUM") }
+
 /** Semua tetapan launcher. Nilai ialah Compose state, jadi UI auto-kemas kini. */
 object Store {
     private lateinit var sp: SharedPreferences
@@ -36,6 +41,17 @@ object Store {
     var lon by mutableStateOf(101.6869)
     var place by mutableStateOf("KL")
 
+    var navMode by mutableStateOf(NavMode.GESTURE)
+    var wallMode by mutableStateOf(WallMode.BLACK)
+    var wallDim by mutableStateOf(40)
+    /** Naik setiap kali gambar wallpaper baru dipilih (tidak disimpan). */
+    var wallVersion by mutableStateOf(0)
+    var brackets by mutableStateOf(false)
+    var drawerLayout by mutableStateOf(DrawerLayout.LIST)
+    var drawerAnim by mutableStateOf(DrawerAnim.VERTICAL)
+    var showIcons by mutableStateOf(true)
+    var monoIcons by mutableStateOf(false)
+
     fun init(ctx: Context) {
         if (::sp.isInitialized) return
         sp = ctx.getSharedPreferences("karen", Context.MODE_PRIVATE)
@@ -52,7 +68,18 @@ object Store {
         lat = sp.getString("lat", null)?.toDoubleOrNull() ?: 3.139
         lon = sp.getString("lon", null)?.toDoubleOrNull() ?: 101.6869
         place = sp.getString("place", null) ?: "KL"
+        navMode = enumPref("navMode", NavMode.GESTURE)
+        wallMode = enumPref("wallMode", WallMode.BLACK)
+        wallDim = sp.getInt("wallDim", 40)
+        brackets = sp.getBoolean("brackets", false)
+        drawerLayout = enumPref("drawerLayout", DrawerLayout.LIST)
+        drawerAnim = enumPref("drawerAnim", DrawerAnim.VERTICAL)
+        showIcons = sp.getBoolean("showIcons", true)
+        monoIcons = sp.getBoolean("monoIcons", false)
     }
+
+    private inline fun <reified T : Enum<T>> enumPref(key: String, def: T): T =
+        sp.getString(key, null)?.let { v -> enumValues<T>().firstOrNull { it.name == v } } ?: def
 
     private fun list(key: String): List<String> =
         (sp.getString(key, "") ?: "").split("\n").filter { it.isNotBlank() }
@@ -79,6 +106,14 @@ object Store {
         e.putString("lat", lat.toString())
         e.putString("lon", lon.toString())
         e.putString("place", place)
+        e.putString("navMode", navMode.name)
+        e.putString("wallMode", wallMode.name)
+        e.putInt("wallDim", wallDim)
+        e.putBoolean("brackets", brackets)
+        e.putString("drawerLayout", drawerLayout.name)
+        e.putString("drawerAnim", drawerAnim.name)
+        e.putBoolean("showIcons", showIcons)
+        e.putBoolean("monoIcons", monoIcons)
         e.apply()
     }
 

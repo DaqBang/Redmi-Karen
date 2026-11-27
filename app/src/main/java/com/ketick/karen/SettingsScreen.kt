@@ -1,5 +1,8 @@
 package com.ketick.karen
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -24,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,6 +41,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import kotlinx.coroutines.launch
 
 @Composable
 fun SettingsScreen(apps: List<AppEntry>, onClose: () -> Unit) {
@@ -47,8 +52,24 @@ fun SettingsScreen(apps: List<AppEntry>, onClose: () -> Unit) {
     var latS by remember { mutableStateOf(Store.lat.toString()) }
     var lonS by remember { mutableStateOf(Store.lon.toString()) }
     var placeS by remember { mutableStateOf(Store.place) }
+    val scope = rememberCoroutineScope()
+    val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                if (Wall.import(ctx, uri)) {
+                    Store.edit {
+                        wallMode = WallMode.CUSTOM
+                        wallVersion++
+                    }
+                    Apps.toast(ctx, "WALLPAPER DITUKAR")
+                } else {
+                    Apps.toast(ctx, "GAGAL BACA GAMBAR")
+                }
+            }
+        }
+    }
 
-    Box(Modifier.fillMaxSize().background(K.Black).blockTouches()) {
+    Box(Modifier.fillMaxSize().background(overlayBg()).blockTouches()) {
         LazyColumn(
             Modifier
                 .fillMaxSize()
@@ -73,6 +94,63 @@ fun SettingsScreen(apps: List<AppEntry>, onClose: () -> Unit) {
 
             item { Section("LAUNCHER") }
             item { ActionRow("JADIKAN LAUNCHER UTAMA") { Apps.openHomeSettings(ctx) } }
+
+            item { Section("NAVIGASI") }
+            item {
+                ChoiceRow("MOD NAVIGASI", Store.navMode, NavMode.entries, { it.label }) { v ->
+                    Store.edit { navMode = v }
+                }
+            }
+            item {
+                Note(
+                    if (Store.navMode == NavMode.GESTURE) "Swipe atas/bawah di home. Gestur bucu kekal aktif."
+                    else "Butang APP / NOTIF / CFG di bawah home. Swipe dimatikan, gestur bucu kekal aktif.",
+                )
+            }
+
+            item { Section("WALLPAPER") }
+            item {
+                ChoiceRow("JENIS", Store.wallMode, WallMode.entries, { it.label }) { v ->
+                    Store.edit { wallMode = v }
+                }
+            }
+            if (Store.wallMode == WallMode.CUSTOM) {
+                item {
+                    ActionRow("PILIH GAMBAR DARI GALERI") {
+                        pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                    }
+                }
+            }
+            if (Store.wallMode != WallMode.BLACK) {
+                item {
+                    ChoiceRow("GELAP", Store.wallDim, listOf(0, 20, 40, 60, 80), { "$it%" }) { v ->
+                        Store.edit { wallDim = v }
+                    }
+                }
+            }
+
+            item { Section("DRAWER") }
+            item {
+                ChoiceRow("SUSUNAN", Store.drawerLayout, DrawerLayout.entries, { it.label }) { v ->
+                    Store.edit { drawerLayout = v }
+                }
+            }
+            item {
+                ChoiceRow("PERALIHAN", Store.drawerAnim, DrawerAnim.entries, { it.label }) { v ->
+                    Store.edit { drawerAnim = v }
+                }
+            }
+            item {
+                if (Store.drawerAnim == DrawerAnim.HORIZONTAL) Note("Mod MENDATAR: swipe kiri di home juga buka drawer.")
+            }
+            item {
+                ToggleRow("TUNJUK IKON APP", Store.showIcons) { v -> Store.edit { showIcons = v } }
+            }
+            if (Store.showIcons) {
+                item {
+                    ToggleRow("IKON MONOKROM", Store.monoIcons) { v -> Store.edit { monoIcons = v } }
+                }
+            }
 
             item { Section("GESTUR BUCU") }
             item { Note("Tarik dari bucu skrin ke tengah untuk buka app. Bucu kosong = tak aktif.") }
@@ -101,6 +179,9 @@ fun SettingsScreen(apps: List<AppEntry>, onClose: () -> Unit) {
             item { Section("PAPARAN") }
             item {
                 ToggleRow("ANIMASI IMBASAN", Store.scan) { v -> Store.edit { scan = v } }
+            }
+            item {
+                ToggleRow("GARIS BUCU (BRACKET)", Store.brackets) { v -> Store.edit { brackets = v } }
             }
 
             item { Section("CUACA") }
@@ -206,6 +287,24 @@ private fun ValueRow(label: String, value: String, onClick: () -> Unit) {
         Text(label, style = hud(14.sp), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         Spacer(Modifier.width(10.dp))
         Text(value, style = hud(12.sp, K.Blue), maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** Tekan untuk kitar pilihan seterusnya. */
+@Composable
+private fun <T> ChoiceRow(label: String, value: T, options: List<T>, name: (T) -> String, onChange: (T) -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable {
+                val i = options.indexOf(value)
+                onChange(options[(i + 1) % options.size])
+            }
+            .padding(vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, style = hud(14.sp), modifier = Modifier.weight(1f))
+        Text("[${name(value)}]", style = hud(13.sp, K.Blue))
     }
 }
 

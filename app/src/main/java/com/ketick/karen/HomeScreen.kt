@@ -8,6 +8,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -46,6 +47,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -136,9 +138,15 @@ fun HomeScreen(apps: List<AppEntry>, active: Boolean, onDrawer: () -> Unit, onSe
                     val d = pos - start
                     if (corner != null && armed) {
                         Store.corners[corner]?.let { Apps.launch(ctx, it) }
-                    } else if (abs(d.y) > swipePx && abs(d.y) > abs(d.x) * 1.4f) {
-                        if (d.y < 0) onDrawerU()
-                        else if (Store.pullNotif) Apps.expandNotifications(ctx)
+                    } else if (Store.navMode == NavMode.GESTURE) {
+                        if (abs(d.y) > swipePx && abs(d.y) > abs(d.x) * 1.4f) {
+                            if (d.y < 0) onDrawerU()
+                            else if (Store.pullNotif) Apps.expandNotifications(ctx)
+                        } else if (Store.drawerAnim == DrawerAnim.HORIZONTAL &&
+                            d.x < -swipePx && abs(d.x) > abs(d.y) * 1.4f
+                        ) {
+                            onDrawerU()
+                        }
                     }
                 }
             },
@@ -162,11 +170,7 @@ fun HomeScreen(apps: List<AppEntry>, active: Boolean, onDrawer: () -> Unit, onSe
             Spacer(Modifier.weight(1f))
             Pinned(byKey)
             Spacer(Modifier.height(14.dp))
-            Text(
-                "▲ SWIPE ATAS: SEMUA APP   ◤◥◣◢ TARIK BUCU",
-                style = hud(10.sp, K.Dim),
-                modifier = Modifier.align(Alignment.CenterHorizontally),
-            )
+            NavFooter(onDrawer, onSettings)
         }
 
         drag?.let { dr ->
@@ -192,6 +196,38 @@ fun HomeScreen(apps: List<AppEntry>, active: Boolean, onDrawer: () -> Unit, onSe
             )
         }
     }
+}
+
+@Composable
+private fun NavFooter(onDrawer: () -> Unit, onSettings: () -> Unit) {
+    val ctx = LocalContext.current
+    if (Store.navMode == NavMode.BUTTON) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+            NavButton("▲ APP", onDrawer)
+            NavButton("▼ NOTIF") { Apps.expandNotifications(ctx) }
+            NavButton("⚙ CFG", onSettings)
+        }
+    } else {
+        val side = if (Store.drawerAnim == DrawerAnim.HORIZONTAL) "◀ KIRI / ▲ ATAS: APP" else "▲ SWIPE ATAS: APP"
+        Text(
+            "$side   ◤◥◣◢ TARIK BUCU",
+            style = hud(10.sp, K.Dim),
+            modifier = Modifier.fillMaxWidth(),
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+@Composable
+private fun NavButton(text: String, onClick: () -> Unit) {
+    Text(
+        text,
+        style = hud(13.sp, K.White),
+        modifier = Modifier
+            .border(1.dp, K.Blue.copy(alpha = 0.7f))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+    )
 }
 
 @Composable

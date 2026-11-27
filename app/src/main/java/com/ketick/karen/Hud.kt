@@ -83,9 +83,9 @@ fun KarenTheme(content: @Composable () -> Unit) {
     )
 }
 
-/** Grid titik + bracket bucu. Statik, tak dilukis semula setiap frame. */
+/** Grid titik + bracket bucu (pilihan). Statik, tak dilukis semula setiap frame. */
 @Composable
-fun HudBackground() {
+fun HudBackground(brackets: Boolean = false) {
     Canvas(Modifier.fillMaxSize()) {
         val step = 22.dp.toPx()
         val r = 1.dp.toPx()
@@ -99,6 +99,7 @@ fun HudBackground() {
             }
             y += step
         }
+        if (!brackets) return@Canvas
         val inset = 10.dp.toPx()
         val len = 26.dp.toPx()
         val sw = 2.dp.toPx()

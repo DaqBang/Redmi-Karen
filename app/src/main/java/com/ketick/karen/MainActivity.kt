@@ -9,7 +9,17 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.SystemBarStyle
+import android.view.WindowManager
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -42,7 +52,18 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Store.init(this)
-        enableEdgeToEdge()
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+        )
+
+        // Wallpaper sistem: window mesti minta sistem lukis wallpaper di belakang.
+        lifecycleScope.launch {
+            snapshotFlow { Store.wallMode }.collect { m ->
+                if (m == WallMode.SYSTEM) window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
+                else window.clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
+            }
+        }
 
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_PACKAGE_ADDED)
@@ -87,8 +108,9 @@ private fun Root(screen: MutableState<Screen>, all: List<AppEntry>) {
     // Launcher tak pernah "keluar" dengan butang back.
     BackHandler(enabled = true) { screen.value = Screen.HOME }
 
-    Box(Modifier.fillMaxSize().background(K.Black)) {
-        HudBackground()
+    Box(Modifier.fillMaxSize()) {
+        WallpaperLayer()
+        HudBackground(brackets = Store.brackets)
         if (Store.scan) ScanLine()
 
         HomeScreen(
@@ -100,8 +122,8 @@ private fun Root(screen: MutableState<Screen>, all: List<AppEntry>) {
 
         AnimatedVisibility(
             visible = screen.value == Screen.DRAWER,
-            enter = slideInVertically { it / 3 } + fadeIn(),
-            exit = slideOutVertically { it / 3 } + fadeOut(),
+            enter = drawerEnter(Store.drawerAnim),
+            exit = drawerExit(Store.drawerAnim),
         ) {
             DrawerScreen(visible) { screen.value = Screen.HOME }
         }
@@ -114,4 +136,18 @@ private fun Root(screen: MutableState<Screen>, all: List<AppEntry>) {
             SettingsScreen(all) { screen.value = Screen.HOME }
         }
     }
+}
+
+private fun drawerEnter(a: DrawerAnim): EnterTransition = when (a) {
+    DrawerAnim.VERTICAL -> slideInVertically { it / 3 } + fadeIn()
+    DrawerAnim.HORIZONTAL -> slideInHorizontally { it } + fadeIn()
+    DrawerAnim.FADE -> fadeIn(tween(220))
+    DrawerAnim.ZOOM -> scaleIn(initialScale = 0.86f) + fadeIn()
+}
+
+private fun drawerExit(a: DrawerAnim): ExitTransition = when (a) {
+    DrawerAnim.VERTICAL -> slideOutVertically { it / 3 } + fadeOut()
+    DrawerAnim.HORIZONTAL -> slideOutHorizontally { it } + fadeOut()
+    DrawerAnim.FADE -> fadeOut(tween(180))
+    DrawerAnim.ZOOM -> scaleOut(targetScale = 0.86f) + fadeOut()
 }
