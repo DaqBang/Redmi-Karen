@@ -2,7 +2,11 @@ name: Build KAREN APK
 
 on:
   push:
+    branches: [main]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -18,7 +22,17 @@ jobs:
           gradle-version: "8.10.2"
       - name: Build release APK
         run: gradle assembleRelease --no-daemon --stacktrace
+      - name: Rename APK
+        run: cp app/build/outputs/apk/release/app-release.apk KAREN.apk
       - uses: actions/upload-artifact@v4
         with:
           name: karen-launcher
-          path: app/build/outputs/apk/release/*.apk
+          path: KAREN.apk
+      # APK terbaru sentiasa di tab Releases > "latest".
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: KAREN build ${{ github.run_number }}
+          body: "Muat turun KAREN.apk di bawah. Commit: ${{ github.sha }}"
+          files: KAREN.apk
+          make_latest: true
