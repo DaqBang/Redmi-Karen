@@ -20,6 +20,10 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.unit.dp
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -108,17 +112,24 @@ private fun Root(screen: MutableState<Screen>, all: List<AppEntry>) {
     // Launcher tak pernah "keluar" dengan butang back.
     BackHandler(enabled = true) { screen.value = Screen.HOME }
 
-    Box(Modifier.fillMaxSize()) {
-        WallpaperLayer()
-        HudBackground(brackets = Store.brackets)
-        if (Store.scan) ScanLine()
+    val theme = Store.theme
+    // iOS: kaburkan home bila drawer/CFG dibuka.
+    val blurOn = theme == ThemeMode.IOS && screen.value != Screen.HOME
+    val blur by animateDpAsState(if (blurOn) 28.dp else 0.dp, label = "blur")
 
-        HomeScreen(
-            apps = all,
-            active = screen.value == Screen.HOME,
-            onDrawer = { screen.value = Screen.DRAWER },
-            onSettings = { screen.value = Screen.SETTINGS },
-        )
+    Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().blur(blur)) {
+            WallpaperLayer()
+            if (theme != ThemeMode.IOS) HudBackground(brackets = Store.brackets && theme == ThemeMode.KAREN)
+            if (Store.scan && theme == ThemeMode.KAREN) ScanLine()
+
+            HomeScreen(
+                apps = all,
+                active = screen.value == Screen.HOME,
+                onDrawer = { screen.value = Screen.DRAWER },
+                onSettings = { screen.value = Screen.SETTINGS },
+            )
+        }
 
         AnimatedVisibility(
             visible = screen.value == Screen.DRAWER,

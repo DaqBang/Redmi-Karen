@@ -14,7 +14,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.ImageBitmap
@@ -69,7 +76,15 @@ object Wall {
 fun WallpaperLayer() {
     val ctx = LocalContext.current
     when (Store.wallMode) {
-        WallMode.BLACK -> Box(Modifier.fillMaxSize().background(K.Black))
+        WallMode.BLACK -> Box(
+            Modifier.fillMaxSize().background(
+                if (Store.theme == ThemeMode.IOS) {
+                    Brush.linearGradient(listOf(Color(0xFF1C1F5E), Color(0xFF5B2A86), Color(0xFFE0607E)))
+                } else {
+                    SolidColor(K.Black)
+                },
+            ),
+        )
         WallMode.SYSTEM -> Unit // window tunjuk wallpaper sistem di belakang
         WallMode.CUSTOM -> {
             val bmp by produceState<ImageBitmap?>(null, Store.wallVersion) { value = Wall.load(ctx) }
@@ -85,8 +100,11 @@ fun WallpaperLayer() {
 }
 
 /** Latar overlay (drawer/CFG): lut sinar sedikit bila ada wallpaper. */
-fun overlayBg(): Color =
-    if (Store.wallMode == WallMode.BLACK) K.Black else K.Black.copy(alpha = 0.86f)
+fun overlayBg(): Color = when {
+    Store.theme == ThemeMode.IOS -> Color.Black.copy(alpha = if (Store.wallMode == WallMode.SYSTEM) 0.6f else 0.35f)
+    Store.wallMode == WallMode.BLACK -> K.Black
+    else -> K.Black.copy(alpha = 0.86f)
+}
 
 // ---------- Ikon app ----------
 
@@ -102,6 +120,12 @@ object AppIcons {
             d.toBitmap(px, px).asImageBitmap()
         }.getOrNull()?.also { cache.put(app.key, it) }
     }
+}
+
+fun iconShape(): Shape = when (Store.theme) {
+    ThemeMode.KAREN -> RectangleShape
+    ThemeMode.NOTHING -> CircleShape
+    ThemeMode.IOS -> RoundedCornerShape(percent = 23)
 }
 
 private val monoFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })
@@ -120,7 +144,7 @@ fun AppIcon(app: AppEntry, size: Dp) {
         Image(
             bitmap = b,
             contentDescription = null,
-            modifier = Modifier.size(size),
+            modifier = Modifier.size(size).clip(iconShape()),
             colorFilter = if (Store.monoIcons) monoFilter else null,
         )
     }

@@ -92,6 +92,21 @@ fun SettingsScreen(apps: List<AppEntry>, onClose: () -> Unit) {
                 }
             }
 
+            item { Section("TEMA") }
+            item {
+                ChoiceRow("TEMA", Store.theme, ThemeMode.entries, { it.label }) { v -> Store.applyTheme(v) }
+            }
+            item {
+                Note(
+                    when (Store.theme) {
+                        ThemeMode.KAREN -> "HUD Karen: merah-biru-hitam, imbasan, jam dot-matrix."
+                        ThemeMode.NOTHING -> "Monokrom, titik merah, widget bulat, ikon mono, dock. 4 pin pertama = dock."
+                        ThemeMode.IOS -> "Widget kaca, ikon squircle, carian, dock kabur. 4 pin pertama = dock."
+                    } + " Tekan lama ruang kosong di home = CFG. UI sistem (status bar, notifikasi, Settings) " +
+                        "hanya boleh ditukar melalui app Tema HyperOS.",
+                )
+            }
+
             item { Section("LAUNCHER") }
             item { ActionRow("JADIKAN LAUNCHER UTAMA") { Apps.openHomeSettings(ctx) } }
 
@@ -155,7 +170,7 @@ fun SettingsScreen(apps: List<AppEntry>, onClose: () -> Unit) {
             item { Section("GESTUR BUCU") }
             item { Note("Tarik dari bucu skrin ke tengah untuk buka app. Bucu kosong = tak aktif.") }
             items(Corner.entries) { c ->
-                val label = Store.corners[c]?.let { byKey[it]?.label?.uppercase() ?: "APP HILANG" } ?: "TIADA"
+                val label = Store.corners[c]?.let { byKey[it]?.label?.disp() ?: "APP HILANG" } ?: "TIADA"
                 ValueRow("${c.glyph} ${c.label}", label) { picking = c }
             }
 
@@ -176,12 +191,14 @@ fun SettingsScreen(apps: List<AppEntry>, onClose: () -> Unit) {
                 ToggleRow("AUTO BUKA BILA 1 HASIL", Store.autoLaunch) { v -> Store.edit { autoLaunch = v } }
             }
 
-            item { Section("PAPARAN") }
-            item {
-                ToggleRow("ANIMASI IMBASAN", Store.scan) { v -> Store.edit { scan = v } }
-            }
-            item {
-                ToggleRow("GARIS BUCU (BRACKET)", Store.brackets) { v -> Store.edit { brackets = v } }
+            if (Store.theme == ThemeMode.KAREN) item { Section("PAPARAN") }
+            if (Store.theme == ThemeMode.KAREN) {
+                item {
+                    ToggleRow("ANIMASI IMBASAN", Store.scan) { v -> Store.edit { scan = v } }
+                }
+                item {
+                    ToggleRow("GARIS BUCU (BRACKET)", Store.brackets) { v -> Store.edit { brackets = v } }
+                }
             }
 
             item { Section("CUACA") }
@@ -210,7 +227,7 @@ fun SettingsScreen(apps: List<AppEntry>, onClose: () -> Unit) {
                 item { Note("Tiada. Tekan lama app dalam senarai > SOROK APP.") }
             }
             items(Store.hidden.toList(), key = { it }) { key ->
-                ValueRow(byKey[key]?.label?.uppercase() ?: Apps.pkgOf(key), "TUNJUK") {
+                ValueRow(byKey[key]?.label?.disp() ?: Apps.pkgOf(key), "TUNJUK") {
                     Store.toggleHidden(key)
                 }
             }
@@ -236,7 +253,7 @@ fun SettingsScreen(apps: List<AppEntry>, onClose: () -> Unit) {
 
             item {
                 Spacer(Modifier.height(24.dp))
-                Text("KAREN LAUNCHER v0.1 // KETICK", style = hud(10.sp, K.Dim))
+                Text("KAREN LAUNCHER v0.3 // KETICK", style = hud(10.sp, K.Dim))
                 Spacer(Modifier.height(40.dp))
             }
         }
@@ -382,7 +399,7 @@ fun AppPicker(
                 }
                 items(res, key = { it.key }) { a ->
                     Text(
-                        a.label.uppercase(),
+                        a.label.disp(),
                         style = hud(15.sp, Color.White),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,

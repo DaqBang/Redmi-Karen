@@ -16,8 +16,9 @@ enum class Corner(val label: String, val glyph: String) {
     BR("BAWAH KANAN", "◢"),
 }
 
+enum class ThemeMode(val label: String) { KAREN("KAREN HUD"), NOTHING("NOTHING OS"), IOS("iOS") }
 enum class NavMode(val label: String) { GESTURE("GESTUR"), BUTTON("BUTANG") }
-enum class WallMode(val label: String) { BLACK("HITAM OLED"), SYSTEM("WALLPAPER SISTEM"), CUSTOM("GAMBAR SENDIRI") }
+enum class WallMode(val label: String) { BLACK("LALAI TEMA"), SYSTEM("WALLPAPER SISTEM"), CUSTOM("GAMBAR SENDIRI") }
 enum class DrawerLayout(val label: String) { LIST("SENARAI"), GRID("GRID"), ALPHA("ABJAD") }
 enum class DrawerAnim(val label: String) { VERTICAL("MENEGAK"), HORIZONTAL("MENDATAR"), FADE("PUDAR"), ZOOM("ZUM") }
 
@@ -25,7 +26,7 @@ enum class DrawerAnim(val label: String) { VERTICAL("MENEGAK"), HORIZONTAL("MEND
 object Store {
     private lateinit var sp: SharedPreferences
 
-    const val MAX_PINNED = 8
+    const val MAX_PINNED = 24
 
     /** Kunci app = "package/activity". */
     val hidden = mutableStateListOf<String>()
@@ -41,6 +42,7 @@ object Store {
     var lon by mutableStateOf(101.6869)
     var place by mutableStateOf("KL")
 
+    var theme by mutableStateOf(ThemeMode.KAREN)
     var navMode by mutableStateOf(NavMode.GESTURE)
     var wallMode by mutableStateOf(WallMode.BLACK)
     var wallDim by mutableStateOf(40)
@@ -68,6 +70,7 @@ object Store {
         lat = sp.getString("lat", null)?.toDoubleOrNull() ?: 3.139
         lon = sp.getString("lon", null)?.toDoubleOrNull() ?: 101.6869
         place = sp.getString("place", null) ?: "KL"
+        theme = enumPref("theme", ThemeMode.KAREN)
         navMode = enumPref("navMode", NavMode.GESTURE)
         wallMode = enumPref("wallMode", WallMode.BLACK)
         wallDim = sp.getInt("wallDim", 40)
@@ -106,6 +109,7 @@ object Store {
         e.putString("lat", lat.toString())
         e.putString("lon", lon.toString())
         e.putString("place", place)
+        e.putString("theme", theme.name)
         e.putString("navMode", navMode.name)
         e.putString("wallMode", wallMode.name)
         e.putInt("wallDim", wallDim)
@@ -135,6 +139,30 @@ object Store {
         if (pinned.size >= MAX_PINNED) return false
         edit { pinned.add(key) }
         return true
+    }
+
+    /** Tukar tema dan pasang pratetap drawer yang sepadan. */
+    fun applyTheme(t: ThemeMode) = edit {
+        theme = t
+        when (t) {
+            ThemeMode.KAREN -> {
+                drawerLayout = DrawerLayout.LIST
+                drawerAnim = DrawerAnim.VERTICAL
+                monoIcons = false
+            }
+            ThemeMode.NOTHING -> {
+                drawerLayout = DrawerLayout.GRID
+                drawerAnim = DrawerAnim.FADE
+                showIcons = true
+                monoIcons = true
+            }
+            ThemeMode.IOS -> {
+                drawerLayout = DrawerLayout.GRID
+                drawerAnim = DrawerAnim.ZOOM
+                showIcons = true
+                monoIcons = false
+            }
+        }
     }
 
     fun setCorner(c: Corner, key: String?) = edit {

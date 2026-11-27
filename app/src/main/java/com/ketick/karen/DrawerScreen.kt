@@ -183,7 +183,7 @@ private fun ListRow(app: AppEntry, onOpen: (AppEntry) -> Unit) {
                 Spacer(Modifier.width(14.dp))
             }
             Text(
-                app.label.uppercase(),
+                app.label.disp(),
                 style = hud(16.sp),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -214,7 +214,7 @@ private fun GridCell(app: AppEntry, onOpen: (AppEntry) -> Unit) {
             }
             Spacer(Modifier.height(6.dp))
             Text(
-                app.label.uppercase(),
+                app.label.disp(),
                 style = hud(10.sp).copy(letterSpacing = 0.5.sp),
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -227,7 +227,7 @@ private fun GridCell(app: AppEntry, onOpen: (AppEntry) -> Unit) {
 /** Bekas app: tekan = buka, tekan lama = menu. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun AppTile(
+internal fun AppTile(
     app: AppEntry,
     onOpen: (AppEntry) -> Unit,
     modifier: Modifier,
@@ -256,7 +256,7 @@ private fun AppTile(
                 MenuItem("BUCU ${c.glyph} ${c.label}", K.Blue) {
                     menu = false
                     Store.setCorner(c, app.key)
-                    Apps.toast(ctx, "BUCU ${c.label} > ${app.label.uppercase()}")
+                    Apps.toast(ctx, "BUCU ${c.label} > ${app.label.disp()}")
                 }
             }
             MenuItem("INFO APP") {

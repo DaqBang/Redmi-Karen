@@ -4,6 +4,7 @@ Launcher peribadi Ketick untuk **Redmi Turbo 5 Max** (6.83", HyperOS 3 / Android
 Gaya Nothing OS + HUD Karen, palet OLED hitam-merah-biru, animasi imbasan.
 
 ## Ciri
+- **Tema**: KAREN HUD, NOTHING OS (monokrom, titik merah, widget bulat, ikon mono), iOS (widget kaca, ikon squircle, dock, kabur). Tema meliputi launcher sahaja; UI sistem ikut app Tema HyperOS
 - Jam dot-matrix 5x7 (titik `:` berkelip merah)
 - Cincin bateri bertik (merah bila ≤20%), cuaca Open-Meteo (tanpa API key), lokasi boleh ubah
 - **Swipe atas**: senarai app + carian laju (awalan, huruf awal, nama package). Butang Go = buka hasil pertama

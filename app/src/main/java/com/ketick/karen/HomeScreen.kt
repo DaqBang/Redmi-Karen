@@ -99,6 +99,7 @@ fun HomeScreen(apps: List<AppEntry>, active: Boolean, onDrawer: () -> Unit, onSe
     val firePx = with(density) { 120.dp.toPx() }
     val swipePx = with(density) { 80.dp.toPx() }
     val onDrawerU by rememberUpdatedState(onDrawer)
+    val onSettingsU by rememberUpdatedState(onSettings)
     val activeU by rememberUpdatedState(active)
     val byKey = remember(apps) { apps.associateBy { it.key } }
     var drag by remember { mutableStateOf<CornerDrag?>(null) }
@@ -117,10 +118,14 @@ fun HomeScreen(apps: List<AppEntry>, active: Boolean, onDrawer: () -> Unit, onSe
                     val corner = cornerAt(start, w, h, zonePx)?.takeIf { Store.corners[it] != null }
                     var pos = start
                     var armed = false
+                    var consumed = false
+                    var upTime = down.uptimeMillis
                     while (true) {
                         val ev = awaitPointerEvent()
                         val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
                         pos = ch.position
+                        upTime = ch.uptimeMillis
+                        if (ch.isConsumed) consumed = true
                         if (corner != null) {
                             val dist = (pos - start).getDistance()
                             val nowArmed = dist > firePx
@@ -136,7 +141,12 @@ fun HomeScreen(apps: List<AppEntry>, active: Boolean, onDrawer: () -> Unit, onSe
                     }
                     drag = null
                     val d = pos - start
-                    if (corner != null && armed) {
+                    val still = d.getDistance() < viewConfiguration.touchSlop
+                    if (!consumed && corner == null && still && upTime - down.uptimeMillis > 550) {
+                        // Tekan lama ruang kosong = CFG
+                        if (Store.haptics) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onSettingsU()
+                    } else if (corner != null && armed) {
                         Store.corners[corner]?.let { Apps.launch(ctx, it) }
                     } else if (Store.navMode == NavMode.GESTURE) {
                         if (abs(d.y) > swipePx && abs(d.y) > abs(d.x) * 1.4f) {
@@ -156,7 +166,9 @@ fun HomeScreen(apps: List<AppEntry>, active: Boolean, onDrawer: () -> Unit, onSe
             Box(Modifier.align(c.alignment()).size(ZONE).systemGestureExclusion())
         }
 
-        Column(
+        if (Store.theme != ThemeMode.KAREN) {
+            ModernHome(byKey, onDrawer, onSettings)
+        } else Column(
             Modifier
                 .fillMaxSize()
                 .systemBarsPadding()
@@ -174,7 +186,7 @@ fun HomeScreen(apps: List<AppEntry>, active: Boolean, onDrawer: () -> Unit, onSe
         }
 
         drag?.let { dr ->
-            val target = Store.corners[dr.corner]?.let { byKey[it]?.label?.uppercase() } ?: "?"
+            val target = Store.corners[dr.corner]?.let { byKey[it]?.label?.disp() } ?: "?"
             val col = if (dr.armed) K.Red else K.Blue
             Canvas(Modifier.fillMaxSize()) {
                 drawCircle(col.copy(alpha = 0.10f), radius = dr.dist, center = dr.origin)
@@ -199,7 +211,7 @@ fun HomeScreen(apps: List<AppEntry>, active: Boolean, onDrawer: () -> Unit, onSe
 }
 
 @Composable
-private fun NavFooter(onDrawer: () -> Unit, onSettings: () -> Unit) {
+internal fun NavFooter(onDrawer: () -> Unit, onSettings: () -> Unit) {
     val ctx = LocalContext.current
     if (Store.navMode == NavMode.BUTTON) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
@@ -317,7 +329,7 @@ private fun InfoLine(tag: String, value: String) {
 @Composable
 private fun Pinned(byKey: Map<String, AppEntry>) {
     val ctx = LocalContext.current
-    val items = Store.pinned.mapNotNull { byKey[it] }
+    val items = Store.pinned.mapNotNull { byKey[it] }.take(8)
     if (items.isEmpty()) {
         Text("// TIADA PIN — TEKAN LAMA APP DALAM SENARAI", style = hud(10.sp, K.Dim))
         return
@@ -341,7 +353,7 @@ private fun Pinned(byKey: Map<String, AppEntry>) {
             Text("%02d".format(i + 1), style = hud(13.sp, K.Blue))
             Spacer(Modifier.width(14.dp))
             Text(
-                app.label.uppercase(),
+                app.label.disp(),
                 style = hud(16.sp, K.White),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

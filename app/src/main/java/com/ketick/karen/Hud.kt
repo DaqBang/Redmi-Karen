@@ -46,26 +46,49 @@ import androidx.core.content.ContextCompat
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** Palet OLED: hitam tulen, merah, biru. */
+/** Palet ikut tema. Getter baca Store.theme, jadi UI auto-tukar. */
 object K {
     val Black = Color(0xFF000000)
-    val Red = Color(0xFFFF2A2A)
-    val Blue = Color(0xFF2F7BFF)
     val White = Color(0xFFEDEDED)
-    val Dim = Color(0xFF6A6A6A)
     val Faint = Color(0xFF1E1E1E)
+
+    /** Aksen utama. */
+    val Red: Color
+        get() = when (Store.theme) {
+            ThemeMode.KAREN -> Color(0xFFFF2A2A)
+            ThemeMode.NOTHING -> Color(0xFFD71921)
+            ThemeMode.IOS -> Color(0xFF0A84FF)
+        }
+
+    /** Aksen kedua. */
+    val Blue: Color
+        get() = when (Store.theme) {
+            ThemeMode.KAREN -> Color(0xFF2F7BFF)
+            ThemeMode.NOTHING -> Color(0xFFCFCFCF)
+            ThemeMode.IOS -> Color(0xFF64D2FF)
+        }
+
+    val Dim: Color
+        get() = if (Store.theme == ThemeMode.IOS) Color(0xFFA1A1A6) else Color(0xFF6A6A6A)
 }
+
+/** Label app: KAREN huruf besar, tema lain ikut asal. */
+fun String.disp(): String = if (Store.theme == ThemeMode.KAREN) uppercase() else this
 
 fun hud(
     size: TextUnit = 14.sp,
     color: Color = K.White,
     weight: FontWeight = FontWeight.Normal,
 ) = TextStyle(
-    fontFamily = FontFamily.Monospace,
+    fontFamily = if (Store.theme == ThemeMode.IOS) FontFamily.SansSerif else FontFamily.Monospace,
     fontSize = size,
     color = color,
     fontWeight = weight,
-    letterSpacing = 1.5.sp,
+    letterSpacing = when (Store.theme) {
+        ThemeMode.KAREN -> 1.5.sp
+        ThemeMode.NOTHING -> 0.8.sp
+        ThemeMode.IOS -> 0.sp
+    },
 )
 
 @Composable
